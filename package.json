@@ -1,0 +1,1 @@
+{"name":"grain-gradients","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc --noEmit && vite build"},"devDependencies":{"typescript":"5.6.3","vite":"5.4.11"},"dependencies":{"@tabler/icons":"3.19.0"}}
