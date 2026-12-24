@@ -245,7 +245,8 @@ $('#controls').addEventListener('click', e => {
   update();
 });
 addEventListener('keydown', e => { if (e.code==='Space' && !(e.target as Element).matches('button:focus-visible,[data-tip]')) { e.preventDefault(); if (!e.repeat) randomise(); } });
-const STAGES = ['Mixing colours…','Shaping the flow…','Sprinkling grain…','Packing pixels…','Almost there…'];
+const STAGES = ['Mixing colours…','Shaping the flow…','Layering tones…','Adding depth…','Sprinkling grain…','Settling the grain…','Packing pixels…','Polishing details…','Almost there…'];
+const TAIL = ['Big image, still working…','Packing pixels…']; // alternates so a slow render never looks frozen
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 $('#png').onclick = async () => {
   if (busy) return;
@@ -253,8 +254,8 @@ $('#png').onclick = async () => {
   busy=true; beep(520); beep(780,.09,.07);
   const c=palette(S.pal,S.harmony).map(hex);
   btn.style.setProperty('--g', [...c,...c,...c,c[0]].join()); btn.setAttribute('aria-busy','true');
-  let step=0; const next=() => swap(down, STAGES[Math.min(step++, STAGES.length-1)]);
-  next(); const ticker=setInterval(next, 1500); say(`Rendering ${w}×${h}…`);
+  let step=0; const next=() => { swap(down, STAGES[step] ?? TAIL[(step-STAGES.length)%TAIL.length]); step++; };
+  next(); const ticker=setInterval(next, 1800 + w*h/25000); // bigger images step more slowly: about 3s at 8K say(`Rendering ${w}×${h}…`);
   try {
     const shown=wait(2800);
     await wait(900); // let the intro finish before the GPU gets busy
