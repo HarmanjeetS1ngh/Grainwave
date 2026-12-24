@@ -40,7 +40,7 @@ let ac: AudioContext | undefined, last = 0;
 function beep(f: number, dur=.05, at=0, vol=.04) {
   ac ||= new AudioContext(); void ac.resume();
   const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+at;
-  o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(vol*1.3,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(vol*2.6,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
 }
 
