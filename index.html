@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grainwave</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:opsz,wght@6..72,400&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#0b2833;--muted:#475d65;--line:#d7dbdd;--soft:#eaeced;--tonal:#ebebeb;--subtle:#f3f3f3;--primary:#252525}
+:root{--ink:#0b2833;--muted:#475d65;--line:#d7dbdd;--soft:#eaeced;--tonal:#ebebeb;--subtle:#f3f3f3;--primary:#252525;--opt-hover:#e7e7e7;--opt-on:#dfdfdf}
 *{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:1fr 320px;background:#161616;overflow:hidden;color:var(--ink);font:400 14px/20px Inter,system-ui,sans-serif}
 :root{--c:url(/cursors/pointer.cur) 5 10,auto;--p:url(/cursors/link.cur) 11 7,pointer;--t:url(/cursors/beam.cur) 15 16,text}
 *{cursor:var(--c)}button,button *,input[type=range],[role=option],[role=option] *{cursor:var(--p)}input[type=number]{cursor:var(--t)}:disabled,:disabled *{cursor:url(/cursors/unavailable.cur) 16 16,not-allowed}
@@ -11,6 +11,7 @@ h1{font:400 28px/35px Newsreader,serif;margin:0 0 12px}h2{font:500 12px/16px Int
 #stage{position:relative;min-width:0;min-height:0;height:100vh;display:grid;place-items:center;overflow:hidden}
 #frame{position:relative;border-radius:12px;overflow:hidden;transition:width .6s cubic-bezier(.22,1,.36,1),height .6s cubic-bezier(.22,1,.36,1)}#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#ghost{opacity:0;pointer-events:none}
 #filesize{position:absolute;bottom:16px;left:50%;translate:-50%;white-space:nowrap;background:#161616cc;color:#f3f3f3;border-radius:8px;padding:4px 10px;font-size:12px}
+#filesize.pop{background:#444;color:#fff}
 button,select,input[type=number]{font:inherit;color:inherit;height:32px;border:1px solid var(--line);border-radius:8px;background:#fbfbfb;padding:0 10px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500}button:hover{background:var(--subtle)}
 svg{width:16px;height:16px;flex:none}:focus-visible{outline:2px solid #016a71;outline-offset:2px}
@@ -18,7 +19,7 @@ svg{width:16px;height:16px;flex:none}:focus-visible{outline:2px solid #016a71;ou
 .chips button{flex:1 0 28%}.chips button[aria-pressed=true],button[aria-pressed=true]{background:var(--tonal);border-color:transparent}
 label{display:grid;gap:4px;margin-top:8px}label span{display:flex;gap:6px;align-items:center}input,select{width:100%;min-width:0}
 input[type=range]{accent-color:var(--primary);margin:0}
-#sw{display:flex;height:32px;border-radius:8px;overflow:hidden;margin-top:8px}#sw i{flex:1}
+#sw{display:flex;height:32px;border-radius:8px;overflow:hidden;margin-top:8px;box-shadow:0 0 0 1px #0b28330d,0 3px 10px #0b28331f}#sw i{flex:1}
 #png{height:48px;border-radius:12px;background:var(--primary);color:#fbfbfb;border:0;font-size:16px}#png:hover{background:#000}
 #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 #controls{scrollbar-gutter:stable}#controls::-webkit-scrollbar,ul::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#8d999e;border-radius:99px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:var(--primary)}
@@ -28,7 +29,7 @@ section{border-top:1px solid var(--line);margin-top:16px}section h2{margin-top:1
 #tt{position:fixed;z-index:9;max-width:220px;background:var(--primary);color:#fbfbfb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:16px;pointer-events:none}[hidden]{display:none!important}
 .dd{position:relative}.dd>button{width:100%;justify-content:space-between;text-transform:capitalize}
 ul{position:absolute;z-index:5;inset:36px 0 auto;margin:0;padding:4px;list-style:none;background:#fbfbfb;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0b283322}
-li{padding:6px 8px;border-radius:8px;text-transform:capitalize}li small{display:block;color:var(--muted);text-transform:none;font-size:12px}li:hover,li:focus-visible{background:#e7e7e7}li[aria-selected=true]{background:#dfdfdf}li{transition:background .15s}
+li{padding:6px 8px;border-radius:8px;text-transform:capitalize}li small{display:block;color:var(--muted);text-transform:none;font-size:12px}li:hover,li:focus-visible{background:var(--opt-hover)}li[aria-selected=true]{background:var(--opt-on)}li{transition:background .15s}
 #rnd svg{width:22px;height:22px}#rnd{height:40px}.roll svg{animation:roll .5s cubic-bezier(.3,.7,.4,1.2)}@keyframes roll{40%{transform:translateY(-6px) rotate(200deg) scale(1.15)}to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.roll svg{animation:none}}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
@@ -76,5 +77,7 @@ body{display:flex;flex-direction:column;height:auto;overflow:visible}
 aside{border-left:0}#controls{overflow:visible;scrollbar-gutter:auto}
 footer{position:sticky;bottom:0;z-index:7;background:#fbfbfb;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 }
+.dd>button>span.roll-text,.pill>button.roll-text{display:grid;overflow:hidden}.pill>button.roll-text{place-items:center}
+.roll-text>b{grid-area:1/1;display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:inherit;line-height:20px}
 </style>
 <aside><div id="controls"></div><footer></footer></aside><main id="stage"><div id="frame"><canvas id="view"></canvas><canvas id="ghost" aria-hidden="true"></canvas></div><output id="filesize"><span></span><i></i></output></main><div id="tt" role="tooltip"></div><script type="module" src="/src/main.ts"></script>

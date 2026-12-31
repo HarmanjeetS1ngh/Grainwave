@@ -1,5 +1,8 @@
+import { beep, diceSound } from './sound';
 import { createRenderer, Params } from './render';
-import { palette, hex, wheel, HARMONIES, Harmony } from './palette';
+import { initAI } from './ai';
+import { roll } from './roll';
+import { colours, hex, wheel, HARMONIES, Harmony } from './palette';
 import lock from '@tabler/icons/outline/lock.svg?raw';
 import open from '@tabler/icons/outline/lock-open.svg?raw';
 import check from '@tabler/icons/outline/check.svg?raw';
@@ -16,9 +19,9 @@ import blurI from '@tabler/icons/outline/blur.svg?raw';
 const R = createRenderer(), view = document.querySelector<HTMLCanvasElement>('#view')!;
 const $ = <T extends HTMLElement = HTMLInputElement>(s: string) => document.querySelector<T>(s)!;
 const seed = () => Math.floor(Math.random()*1e6);
-const S: any = { comp:seed(), pal:seed(), harmony:'complementary', grain:.11, size:1.6, warp:1, soft:.45, w:3840, h:2160, fmt:'webp', q:92,
+const S: any = { comp:seed(), pal:seed(), harmony:'complementary', grain:.11, size:1.6, warp:1, soft:.45, w:3840, h:2160, fmt:'webp', q:92, cols:'', pure:0,
   ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
-for (const k in S) if (k!=='harmony' && k!=='fmt') S[k]=Number(S[k]);
+for (const k in S) if (k!=='harmony' && k!=='fmt' && k!=='cols') S[k]=Number(S[k]);
 const SIZES: Record<string,number> = { '8K':7680, '6K':6144, '4K':3840, '2K':2560, '1080p':1920, '720p':1280 }; // long edge
 const RATIOS = ['1:1','16:9','9:16','4:3','3:4'];
 const HINTS: Record<string,string> = { analogous:'Close, calm colours', complementary:'Opposites, strong contrast', split:'Contrast, a bit softer', triadic:'Three lively colours', mono:'Shades of one colour' };
@@ -36,19 +39,12 @@ const PIPS = [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 let face = 5;
 const die = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>${PIPS[face-1].map(i=>`<circle cx="${7+i%3*5}" cy="${7+Math.floor(i/3)*5}" r="1.8" fill="currentColor"/>`).join('')}</svg>`;
 
-let ac: AudioContext | undefined, last = 0;
-function beep(f: number, dur=.05, at=0, vol=.04) {
-  ac ||= new AudioContext(); void ac.resume();
-  const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+at;
-  o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(vol*2.6,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
-}
+let last = 0;
 
 const copyButton = (id: string, icon: string, label: string, done: string) =>
   `<button id="${id}" data-done="${done}"><span class="idle">${icon}${label}</span><span class="done-msg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M5 12l5 5L19 8"/></svg><b>${done}</b></span></button>`;
 
-$('#controls').innerHTML = `<h1>Grainwave</h1>
-<div class="row"><button id="rnd" title="Space"><span id="die">${die()}</span>Randomise</button></div>
+$('#controls').innerHTML = `<div class="row"><button id="rnd" title="Space"><span id="die">${die()}</span>Randomise</button></div>
 <section><h2>Colour mix</h2>
 ${drop('harmony','Colour mix',[...HARMONIES],HINTS)}<div id="sw"></div>
 <div class="row" style="margin-top:8px"><button data-new="pal">${paletteI}New colours</button><button data-new="comp">${shuffleI}New pattern</button></div>
@@ -79,7 +75,6 @@ function copyFrom(btn: HTMLElement, text: string, e: MouseEvent) {
   const result = (ok: boolean) => {
     const msg = ok ? btn.dataset.done! : 'Copy failed';
     btn.querySelector('b')!.textContent=msg; btn.classList.toggle('fail', !ok); btn.classList.add('ok'); say(msg);
-    if (ok) beep(990,.08,.05);
     clearTimeout(timers.get(btn)); timers.set(btn, window.setTimeout(() => { btn.classList.remove('ok'); say(''); }, 1800));
   };
   write(text).then(() => result(true), () => result(false));
@@ -112,8 +107,7 @@ function update() {
     ar: RATIOS.find(r => { const [x,y]=r.split(':').map(Number); return Math.abs(S.w/S.h-x/y)<.01; }) || 'Custom',
     res: Object.keys(SIZES).find(k => SIZES[k]===Math.max(S.w,S.h)) || 'Custom' };
   document.querySelectorAll<HTMLElement>('.dd').forEach(d => { const v=now[d.dataset.key!];
-    d.querySelector('span')!.textContent=v[0].toUpperCase()+v.slice(1);
-    if (d.dataset.key==='harmony') d.querySelector('span')!.insertAdjacentHTML('afterbegin', `<i class="wh">${mix(v)}</i>`);
+    roll(d.querySelector('span')!, (d.dataset.key==='harmony' ? `<i class="wh">${mix(v)}</i>` : '') + v[0].toUpperCase()+v.slice(1));
     d.querySelectorAll<HTMLElement>('li').forEach(li => { li.setAttribute('aria-selected', String(li.dataset.v===v));
       const w=li.querySelector('.wh'); if (w) w.innerHTML=mix(li.dataset.v!); }); });
   document.querySelectorAll<HTMLInputElement>('.bar input').forEach(i => i.parentElement!.style.setProperty('--f', `${100*(Number(i.value)-Number(i.min))/(Number(i.max)-Number(i.min))}%`));
@@ -121,7 +115,7 @@ function update() {
   $('#qbox').hidden = S.fmt==='png';
   for (const k of ['grain','size','warp','soft','q']) $(`#${k}-v`).textContent = k==='q' && S.q===100 && S.fmt==='webp' ? 'Lossless' : String(S[k]);
   measure();
-  $('#sw').innerHTML = palette(S.pal,S.harmony).map(c=>`<i style="background:${hex(c)}" title="${hex(c)}"></i>`).join('');
+  $('#sw').innerHTML = colours(S).map(c=>`<i style="background:${hex(c)}" title="${hex(c)}"></i>`).join('');
   history.replaceState(null,'','#'+new URLSearchParams(S));
   if (!queued) { queued=true; requestAnimationFrame(()=>{ queued=false; preview(); }); }
 }
@@ -145,9 +139,10 @@ function swap(icon: string, label: string) {
   if (old[old.length-1]?.querySelector('b')!.textContent===label) return;
   const n=document.createElement('span'); n.className='lbl'; n.innerHTML=`${icon}<b>${label}</b>`; btn.append(n);
   if (!old.length) return;
-  const o: KeyframeAnimationOptions = { duration: still.matches?0:600, easing:'cubic-bezier(.65,0,.15,1)', fill:'both' };
-  old.forEach(e => e.animate([{ opacity:getComputedStyle(e).opacity, translate:getComputedStyle(e).translate }, { opacity:0, translate:'0 -20px' }], o).finished.then(()=>e.remove()));
-  n.animate([{ opacity:0, translate:'0 20px' }, { opacity:1, translate:'0 0' }], o);
+  const float = btn.parentElement!.classList.contains('float'), y = float ? '0 0' : '0 20px'; // the icon-only button just cross-fades
+  const o: KeyframeAnimationOptions = { duration: still.matches?0:float?200:600, easing:'cubic-bezier(.65,0,.15,1)', fill:'both' };
+  old.forEach(e => e.animate([{ opacity:getComputedStyle(e).opacity, translate:getComputedStyle(e).translate }, { opacity:0, translate:float ? '0 0' : '0 -20px' }], o).finished.then(()=>e.remove()));
+  n.animate([{ opacity:0, translate:y }, { opacity:1, translate:'0 0' }], o);
 }
 document.fonts.ready.then(() => pill.style.setProperty('--w', `${text.scrollWidth+24}px`));
 function measure() {
@@ -177,11 +172,11 @@ function encode(): Promise<Blob> {
   });
 }
 function randomise() {
-  S.comp=seed(); S.pal=seed(); fade=true;
+  S.comp=seed(); S.pal=seed(); S.cols=''; fade=true;
   face = 1 + (face + Math.floor(Math.random()*5)) % 6;
   $('#die').innerHTML = die();
   const b=$('#rnd'); b.classList.remove('roll'); void b.offsetWidth; b.classList.add('roll');
-  [0,.07,.15,.26].forEach((t,i) => beep(220+Math.random()*300+i*40, .04, t, .06));
+  if (!$('#controls').hidden) diceSound(); // Space also randomises from the AI tab: stay silent there
   update();
 }
 const menu = (d: HTMLElement | null, focus=false) => {
@@ -192,10 +187,10 @@ const menu = (d: HTMLElement | null, focus=false) => {
 };
 function pick(li: HTMLElement) {
   const d=li.closest<HTMLElement>('.dd')!, key=d.dataset.key, v=li.dataset.v!;
-  if (key==='harmony') { S.harmony=v; fade=true; }
+  if (key==='harmony') { S.harmony=v; S.cols=''; fade=true; }
   else if (key==='res') { const k=SIZES[v]/Math.max(S.w,S.h); [S.w,S.h]=[Math.round(S.w*k),Math.round(S.h*k)]; }
   else { const [x,y]=v.split(':').map(Number), k=Math.max(S.w,S.h)/Math.max(x,y); [S.w,S.h]=[Math.round(x*k),Math.round(y*k)]; fade=true; }
-  beep(660); menu(null); d.querySelector('button')!.focus(); update();
+  menu(null); d.querySelector('button')!.focus(); update();
 }
 document.addEventListener('pointerdown', e => {
   const t=e.target as HTMLElement;
@@ -234,39 +229,39 @@ $('#controls').addEventListener('click', e => {
   const b=(e.target as Element).closest('button'); if (!b) return;
   const {fmt}=b.dataset;
   if (b.id==='rnd') return randomise();
-  beep(520);
   const d=b.closest<HTMLElement>('.dd'); if (d) return menu(d.querySelector('ul')!.hidden ? d : null, true);
   if (b.id==='rnd') return randomise();
   const only=b.dataset.new;
-  if (only) { S[only]=seed(); fade=true; }
+  if (only) { S[only]=seed(); if (only==='pal') S.cols=''; fade=true; }
   else if (fmt) S.fmt=fmt;
-  else if (b.id==='hex') return copyFrom(b, palette(S.pal,S.harmony).map(hex).join(' '), e as MouseEvent);
+  else if (b.id==='hex') return copyFrom(b, colours(S).map(hex).join(' '), e as MouseEvent);
   else if (b.id==='url') return copyFrom(b, location.href, e as MouseEvent);
   update();
 });
-addEventListener('keydown', e => { if (e.code==='Space' && !(e.target as Element).matches('button:focus-visible,[data-tip]')) { e.preventDefault(); if (!e.repeat) randomise(); } });
-const STAGES = ['Mixing colours…','Shaping the flow…','Layering tones…','Adding depth…','Sprinkling grain…','Settling the grain…','Packing pixels…','Polishing details…','Almost there…'];
-const TAIL = ['Big image, still working…','Packing pixels…']; // alternates so a slow render never looks frozen
+addEventListener('keydown', e => { if (e.code==='Space' && !(e.target as Element).matches('button:focus-visible,[data-tip],textarea,select')) { e.preventDefault(); if (!e.repeat) randomise(); } });
+const STAGES = ['Preparing download…','Rendering full size…','Drawing every pixel…','Adding fine grain…','Encoding image…','Packing your file…'];
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 $('#png').onclick = async () => {
   if (busy) return;
   const btn=$<HTMLButtonElement>('#png'), w=clamp(S.w), h=clamp(S.h), key=keyOf(), name=`gradient-${S.comp}-${S.pal}-${w}x${h}.${S.fmt}`;
-  busy=true; beep(520); beep(780,.09,.07);
-  const c=palette(S.pal,S.harmony).map(hex);
+  busy=true;
+  const quick=$('footer').classList.contains('float'); // carousel button: spinner, no staged intro
+  const c=colours(S).map(hex);
   btn.style.setProperty('--g', [...c,...c,...c,c[0]].join()); btn.setAttribute('aria-busy','true');
-  let step=0; const next=() => { swap(down, STAGES[step] ?? TAIL[(step-STAGES.length)%TAIL.length]); step++; };
+  let step=0; const next=() => { if (step<STAGES.length) swap(down, STAGES[step++]); };
   next(); const ticker=setInterval(next, 1800 + w*h/25000); // bigger images step more slowly: about 3s at 8K say(`Rendering ${w}×${h}…`);
   try {
-    const shown=wait(2800);
-    await wait(900); // let the intro finish before the GPU gets busy
+    const shown=wait(quick?700:2800);
+    await wait(quick?200:900); // let the intro finish before the GPU gets busy
     const blob = file?.key===key ? file.blob : await encode();
     await shown; file = { key, blob };
+    clearInterval(ticker); swap(down, 'Starting download…'); await wait(quick?0:600);
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),10000);
     if (key===keyOf()) show(mb(blob.size));
     say(`Saved ${w}×${h}, ${mb(blob.size)}`);
     clearInterval(ticker); btn.classList.add('done'); btn.removeAttribute('aria-busy');
-    swap(check, 'Saved'); beep(880,.08); beep(1180,.12,.09);
+    swap(check, 'Downloaded');
     await wait(2000);
   } catch (err) {
     clearInterval(ticker); btn.removeAttribute('aria-busy'); btn.title=(err as Error).message; say(btn.title);
@@ -276,3 +271,25 @@ $('#png').onclick = async () => {
   swap(down, `Download ${S.fmt.toUpperCase()}`); busy=false;
 };
 update();
+initAI((P, ratio, edge, fmt) => {
+  const [x,y]=ratio.split(':').map(Number), k=edge/Math.max(x,y);
+  S.fmt=fmt;
+  Object.assign(S, P, { w:Math.round(x*k), h:Math.round(y*k), pal:S.pal, harmony:S.harmony });
+  fade=true; update();
+}, () => ({ res: Object.keys(SIZES).find(k => SIZES[k]===Math.max(S.w,S.h)) || '4K', fmt: S.fmt }));
+
+// Lighten the size tag only when what's behind it is dark
+const probe = Object.assign(document.createElement('canvas'), { width:1, height:1 }).getContext('2d', { willReadFrequently:true })!;
+setInterval(() => {
+  const tag = document.querySelector<HTMLElement>('#filesize')!, t = tag.getBoundingClientRect();
+  const x = t.left + t.width/2, y = t.top + t.height/2;
+  const c = document.elementsFromPoint(x, y).find((el): el is HTMLCanvasElement => el instanceof HTMLCanvasElement);
+  probe.fillStyle = '#161616'; probe.fillRect(0,0,1,1); // the bare stage
+  if (c && c.width && c.height) {
+    const r = c.getBoundingClientRect(), k = Math.max(r.width/c.width, r.height/c.height); // object-fit: cover
+    const sx = (x - r.left - (r.width - c.width*k)/2)/k, sy = (y - r.top - (r.height - c.height*k)/2)/k;
+    probe.drawImage(c, sx - 60/k, sy - 14/k, 120/k, 28/k, 0, 0, 1, 1);
+  }
+  const [R,G,B] = probe.getImageData(0,0,1,1).data;
+  tag.classList.toggle('pop', .2126*R + .7152*G + .0722*B < 60);
+}, 400);

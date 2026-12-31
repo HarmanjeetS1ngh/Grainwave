@@ -49,3 +49,16 @@ Needs WebGL2 with float render targets, plus `OffscreenCanvas` for downloads. Ve
 ## Keyboard
 
 Press `Space` to randomise.
+
+## AI mode (Gemini)
+
+Create a file named `.dev.vars` in the project folder containing `GEMINI_API_KEY=your-key`, then:
+
+```bash
+npm run build
+npx wrangler@4 dev
+```
+
+`npm run dev` has no `/api/match`, so AI mode falls back to keyword matching there.
+
+To publish (as a Cloudflare Worker, not Pages): `npx wrangler@4 deploy`, then `npx wrangler@4 secret put GEMINI_API_KEY`.

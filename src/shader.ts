@@ -14,7 +14,7 @@ vec3 g;g.x=a.x*x0.x+h.x*x0.y;g.yz=a.yz*x12.xz+h.yz*x12.yw;return 130.*dot(m,g);}
 /** Pass 1: smooth control-point field, domain warped, mapped to an OKLab ramp */
 export const FIELD = `#version 300 es
 precision highp float;out vec4 o;
-uniform vec2 res,off;uniform vec3 pts[6],ramp[4];uniform int n;uniform float warp,soft,angle;
+uniform vec2 res,off;uniform vec3 pts[6],ramp[4];uniform int n;uniform float warp,soft,angle,pure;
 ${NOISE}
 void main(){
   vec2 p=(gl_FragCoord.xy-.5*res)/min(res.x,res.y);
@@ -27,6 +27,7 @@ void main(){
   float t=clamp(sum/w,0.,1.)*3.;
   int i=int(min(t,2.));float f=t-float(i);
   f=mix(f,f*f*(3.-2.*f),1.-soft);
+  f=mix(f,smoothstep(.25,.75,f),pure);
   vec3 col=mix(ramp[i],ramp[i+1],f);
   float u=t/3.,band=(u-.17-.03*q.x)/(.025+.04*soft);
   col=mix(col,ramp[3],.85*exp(-band*band));

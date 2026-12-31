@@ -12,7 +12,7 @@ const linear = ([L,a,b]: V): V => {
 };
 const inside = (c: V) => linear(c).every(v => v >= -1e-4 && v <= 1.0001);
 /** OKLCH -> OKLab, lowering chroma until it fits sRGB */
-function lab(L: number, C: number, H: number): V {
+export function lab(L: number, C: number, H: number): V {
   const at = (c: number): V => [L, c*Math.cos(H*Math.PI/180), c*Math.sin(H*Math.PI/180)];
   if (inside(at(C))) return at(C);
   let lo = 0, hi = C;
@@ -42,3 +42,13 @@ export function palette(seed: number, harmony: Harmony): V[] {
     return [lab(.93,.015,h), lab(.74,.15,second), lab(.89,.07,h+o2*.15), lab(.42,.19,h)];
   return [lab(.13+r()*.07,.02+r()*.04,h), lab(.47+r()*.1,.2,h+j()), lab(.91,.05,harmony==='mono'?h:second), lab(.69+r()*.08,.19,second)];
 }
+
+/** Hex (no #) -> OKLab */
+const fromHex = (h: string): V => {
+  const [r,g,b] = [0,2,4].map(i => { const v=parseInt(h.slice(i,i+2),16)/255; return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4; });
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b), m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b), s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  return [.2104542553*l+.793617785*m-.0040720468*s, 1.9779984951*l-2.428592205*m+.4505937099*s, .0259040371*l+.7827717662*m-.808675766*s];
+};
+/** A custom palette (4 hex codes joined by '-') wins over the seeded one */
+export const colours = (P: { pal:number; harmony:Harmony; cols?:string }) =>
+  /^([0-9a-f]{6}-){3}[0-9a-f]{6}$/i.test(P.cols || '') ? P.cols!.split('-').map(fromHex) : palette(P.pal,P.harmony);

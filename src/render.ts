@@ -1,6 +1,6 @@
 import { VS, FIELD, GRAIN } from './shader';
-import { palette, rng, Harmony } from './palette';
-export interface Params { comp:number; pal:number; harmony:Harmony; grain:number; size:number; warp:number; soft:number }
+import { colours, rng, Harmony } from './palette';
+export interface Params { comp:number; pal:number; harmony:Harmony; grain:number; size:number; warp:number; soft:number; cols?:string; pure?:number }
 
 export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas = document.createElement('canvas')) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer:true }) as WebGL2RenderingContext;
@@ -39,9 +39,9 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas = doc
       gl.useProgram(field); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
       gl.uniform2f(U(field,'res'),w,h); gl.uniform2f(U(field,'off'),r()*40,r()*40);
-      gl.uniform3fv(U(field,'pts'),pts.flat()); gl.uniform3fv(U(field,'ramp'),palette(P.pal,P.harmony).flat());
+      gl.uniform3fv(U(field,'pts'),pts.flat()); gl.uniform3fv(U(field,'ramp'),colours(P).flat());
       gl.uniform1i(U(field,'n'),n); gl.uniform1f(U(field,'angle'),r()*6.283);
-      gl.uniform1f(U(field,'warp'),P.warp); gl.uniform1f(U(field,'soft'),P.soft);
+      gl.uniform1f(U(field,'warp'),P.warp); gl.uniform1f(U(field,'soft'),P.soft); gl.uniform1f(U(field,'pure'),P.pure||0);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.useProgram(grain); gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.uniform2f(U(grain,'res'),w,h); gl.uniform1f(U(grain,'amt'),P.grain); gl.uniform1f(U(grain,'size'),P.size);
